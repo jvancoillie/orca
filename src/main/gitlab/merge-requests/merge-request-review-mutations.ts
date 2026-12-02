@@ -39,7 +39,7 @@ export async function addMRComment(
         const { stdout } = await glabExecFileAsync(
           [
             'api',
-            ...glabHostnameArgs(projectRef, connectionId),
+            ...glabHostnameArgs(projectRef),
             '-X',
             'POST',
             `projects/${encodedProject(projectRef.path)}/merge_requests/${iid}/notes`,
@@ -102,7 +102,7 @@ export async function addMRInlineComment(
         const { stdout } = await glabExecFileAsync(
           [
             'api',
-            ...glabHostnameArgs(projectRef, connectionId),
+            ...glabHostnameArgs(projectRef),
             '-X',
             'POST',
             `projects/${encodedProject(projectRef.path)}/merge_requests/${iid}/discussions`,
@@ -191,7 +191,7 @@ export async function resolveMRDiscussion(
         await glabExecFileAsync(
           [
             'api',
-            ...glabHostnameArgs(projectRef, connectionId),
+            ...glabHostnameArgs(projectRef),
             '-X',
             'PUT',
             `projects/${encodedProject(projectRef.path)}/merge_requests/${iid}/discussions/${encodeURIComponent(trimmedDiscussionId)}`,
@@ -256,7 +256,7 @@ export async function updateMRReviewers(
         const { stdout } = await glabExecFileAsync(
           [
             'api',
-            ...glabHostnameArgs(projectRef, connectionId),
+            ...glabHostnameArgs(projectRef),
             '-X',
             'PUT',
             `projects/${encodedProject(projectRef.path)}/merge_requests/${iid}`,

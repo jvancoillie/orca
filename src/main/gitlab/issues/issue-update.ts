@@ -69,7 +69,7 @@ export async function updateIssue(
       await glabExecFileAsync(
         [
           'api',
-          ...glabHostnameArgs(projectRef, connectionId),
+          ...glabHostnameArgs(projectRef),
           '-X',
           'PUT',
           `projects/${encodedProject(repoFlag)}/issues/${issueNumber}`,

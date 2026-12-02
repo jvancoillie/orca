@@ -69,7 +69,7 @@ export async function getMergeRequest(
     const args = projectRef
       ? [
           'api',
-          ...glabHostnameArgs(projectRef, connectionId),
+          ...glabHostnameArgs(projectRef),
           `projects/${encodedProject(projectRef.path)}/merge_requests/${iid}`
         ]
       : ['mr', 'view', String(iid), '--output', 'json']
@@ -122,7 +122,7 @@ export async function getMergeRequestForBranch(
       const { stdout } = await glabExecFileAsync(
         [
           'api',
-          ...glabHostnameArgs(projectRef, connectionId),
+          ...glabHostnameArgs(projectRef),
           `projects/${encodedProject(projectRef.path)}/merge_requests/${iid}?with_merge_status_recheck=true`
         ],
         glabRepoExecOptions(repoPath, connectionId, localGitOptions)

@@ -19,7 +19,7 @@ export async function fetchMRReviewers(
   const { stdout } = await glabExecFileAsync(
     [
       'api',
-      ...glabHostnameArgs(projectRef, connectionId),
+      ...glabHostnameArgs(projectRef),
       `projects/${encodedProject(projectRef.path)}/merge_requests/${iid}/reviewers`
     ],
     glabRepoExecOptions(repoPath, connectionId, localGitOptions)
@@ -41,7 +41,7 @@ export async function fetchMRApprovalState(
     glabExecFileAsync(
       [
         'api',
-        ...glabHostnameArgs(projectRef, connectionId),
+        ...glabHostnameArgs(projectRef),
         `projects/${encodedProject(projectRef.path)}/merge_requests/${iid}/approvals`
       ],
       glabRepoExecOptions(repoPath, connectionId, localGitOptions)
@@ -49,7 +49,7 @@ export async function fetchMRApprovalState(
     glabExecFileAsync(
       [
         'api',
-        ...glabHostnameArgs(projectRef, connectionId),
+        ...glabHostnameArgs(projectRef),
         `projects/${encodedProject(projectRef.path)}/merge_requests/${iid}/approval_state`
       ],
       glabRepoExecOptions(repoPath, connectionId, localGitOptions)

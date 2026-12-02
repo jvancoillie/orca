@@ -55,7 +55,7 @@ export async function consumeGitLabPages<T>(
     try {
       const { body, headers } = await glabApiWithHeaders(
         [
-          ...glabHostnameArgs(projectRef, connectionId),
+          ...glabHostnameArgs(projectRef),
           `${endpoint}${endpoint.includes('?') ? '&' : '?'}per_page=${PAGE_SIZE}&page=${page}`
         ],
         glabRepoExecOptions(repoPath, connectionId, localGitOptions)

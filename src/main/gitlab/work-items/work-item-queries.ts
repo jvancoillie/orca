@@ -172,7 +172,7 @@ export async function fetchIssuesAsWorkItems(
     const { stdout } = await glabExecFileAsync(
       [
         'api',
-        ...glabHostnameArgs(projectRef, connectionId),
+        ...glabHostnameArgs(projectRef),
         `projects/${encodedProject(projectRef.path)}/issues?page=${page}&per_page=${perPage}&order_by=updated_at&sort=desc${stateParam}${searchParam}`
       ],
       glabRepoExecOptions(repoPath, connectionId, localGitOptions)
@@ -213,7 +213,7 @@ export async function listTodos(
     const { stdout } = await glabExecFileAsync(
       [
         'api',
-        ...(projectRef ? glabHostnameArgs(projectRef, connectionId) : []),
+        ...(projectRef ? glabHostnameArgs(projectRef) : []),
         'todos?state=pending&per_page=50'
       ],
       glabRepoExecOptions(repoPath, connectionId, localGitOptions)

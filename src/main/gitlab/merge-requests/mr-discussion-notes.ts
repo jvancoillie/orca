@@ -66,7 +66,7 @@ export async function fetchDiscussionComments(
   markViewer = true
 ): Promise<MRComment[]> {
   const resource = type === 'mr' ? 'merge_requests' : 'issues'
-  const hostArgs = glabHostnameArgs(projectRef, connectionId)
+  const hostArgs = glabHostnameArgs(projectRef)
   const options = glabRepoExecOptions(repoPath, connectionId, localGitOptions)
   const [discussions, viewerUsername] = await Promise.all([
     fetchAllGitLabPages<GitLabRawDiscussion>(

@@ -110,7 +110,7 @@ async function fetchIssueDetails(
     glabExecFileAsync(
       [
         'api',
-        ...glabHostnameArgs(projectRef, connectionId),
+        ...glabHostnameArgs(projectRef),
         `projects/${encodedProject(projectRef.path)}/issues/${iid}`
       ],
       glabRepoExecOptions(repoPath, connectionId, localGitOptions)
@@ -155,7 +155,7 @@ async function fetchMRDetails(
     glabExecFileAsync(
       [
         'api',
-        ...glabHostnameArgs(projectRef, connectionId),
+        ...glabHostnameArgs(projectRef),
         `projects/${encodedProject(projectRef.path)}/merge_requests/${iid}`
       ],
       glabRepoExecOptions(repoPath, connectionId, localGitOptions)

@@ -91,7 +91,7 @@ export async function mergedMRContainsHead(
     async () => {
       try {
         const data = await readGlabViewer(
-          glabHostnameArgs(args.project, args.connectionId),
+          glabHostnameArgs(args.project),
           options
         )
         return typeof data.id === 'number' && Number.isSafeInteger(data.id) && data.id > 0

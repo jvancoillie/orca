@@ -57,7 +57,7 @@ export async function readReviewProjectIdentity(
       const { stdout } = await glabExecFileAsync(
         [
           'api',
-          ...glabHostnameArgs(project, connectionId),
+          ...glabHostnameArgs(project),
           `projects/${encodedProject(project.path)}`
         ],
         glabRepoExecOptions(repoPath, connectionId, options)

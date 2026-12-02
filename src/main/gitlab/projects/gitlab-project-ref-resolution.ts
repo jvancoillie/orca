@@ -210,10 +210,9 @@ export function glabRepoExecOptions(
 }
 
 export function glabHostnameArgs(
-  projectRef: Pick<ProjectRef, 'host'> | null | undefined,
-  connectionId?: string | null
+  projectRef: Pick<ProjectRef, 'host'> | null | undefined
 ): string[] {
-  return connectionId && projectRef?.host ? ['--hostname', projectRef.host] : []
+  return projectRef?.host ? ['--hostname', projectRef.host] : []
 }
 
 /** mr/issue reject --hostname, and older glab resolves a bare -R against its default host, not the cwd remote; use GITLAB_HOST. */

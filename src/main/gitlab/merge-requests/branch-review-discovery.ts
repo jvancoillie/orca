@@ -94,7 +94,7 @@ export function createGitLabBranchDiscovery(args: {
       ;({ stdout } = await glabExecFileAsync(
         [
           'api',
-          ...glabHostnameArgs(args.project, args.connectionId),
+          ...glabHostnameArgs(args.project),
           `${endpoint}?${ordered(branch)}&source_project_id=${args.sourceProjectId}&state=${state}&per_page=${limit}`
         ],
         glabRepoExecOptions(args.repoPath, args.connectionId, args.localGitOptions)
