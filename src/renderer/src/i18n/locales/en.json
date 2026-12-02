@@ -27965,6 +27965,8 @@
         "rerunFailed": "Failed to rerun checks: {{detail}}"
       },
       "gitlab": {
+        "projectAuthRequired": "GitLab could not authenticate access to this project (HTTP 401).",
+        "projectReadPermissionDenied": "GitLab denied access to this project (HTTP 403).",
         "projectUnresolved": "Could not resolve GitLab project for this repository",
         "unexpectedResponse": "Unexpected response from GitLab",
         "commentBodyRequired": "Comment body is required",

@@ -1,6 +1,7 @@
 import type { TaskPageProviderMetadataModel } from '../use-task-page-provider-metadata'
 import { useEffect, useRef } from 'react'
 import { translate } from '@/i18n/i18n'
+import { codeHostErrorText } from '@/lib/source-control/remote/code-host-error-copy'
 import { readIpcErrorDetail } from '@/runtime/errors/ipc-error'
 import { knownUnreachableRuntimeHostError } from '@/runtime/hosts/connections/runtime-host-connection-state'
 import { GITLAB_WEB_RPC_METHODS } from '@/web/preload-api/gitlab/web-gitlab-routes'
@@ -231,7 +232,8 @@ export function useTaskPageGitLabLoading<Model extends GitLabLoadingInput>(model
             })
           }
           if (r.value.error) {
-            errs.push(r.value.error.message)
+            const { message, code, detail } = r.value.error
+            errs.push(codeHostErrorText({ error: message, errorCode: code, errorDetail: detail }))
           }
         }
         merged.sort((a, b) => (b.updatedAt ?? '').localeCompare(a.updatedAt ?? ''))

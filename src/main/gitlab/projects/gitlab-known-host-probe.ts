@@ -219,7 +219,7 @@ async function probeGlabKnownHosts(
   }
 }
 
-function isCompletedGlabFailure(error: unknown): boolean {
+export function isCompletedGlabFailure(error: unknown): boolean {
   return (
     error instanceof Error &&
     'code' in error &&

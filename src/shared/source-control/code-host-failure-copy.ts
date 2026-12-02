@@ -37,6 +37,8 @@ export const CODE_HOST_FAILURE_COPY = {
     'GitHub resource to rerun was not found — it may have expired or been deleted.',
   'github.rerunRejected': 'Could not rerun checks — {{detail}}',
   'github.rerunFailed': 'Failed to rerun checks: {{detail}}',
+  'gitlab.projectAuthRequired': 'GitLab could not authenticate access to this project (HTTP 401).',
+  'gitlab.projectReadPermissionDenied': 'GitLab denied access to this project (HTTP 403).',
   'gitlab.projectUnresolved': 'Could not resolve GitLab project for this repository',
   'gitlab.unexpectedResponse': 'Unexpected response from GitLab',
   'gitlab.commentBodyRequired': 'Comment body is required',

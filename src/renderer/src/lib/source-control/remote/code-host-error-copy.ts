@@ -112,6 +112,13 @@ const COPY: Record<CodeHostFailureCode, (detail: string | null) => string | null
     detail === null
       ? null
       : translate('codeHost.errors.github.rerunFailed', EN['github.rerunFailed'], { detail }),
+  'gitlab.projectAuthRequired': () =>
+    translate('codeHost.errors.gitlab.projectAuthRequired', EN['gitlab.projectAuthRequired']),
+  'gitlab.projectReadPermissionDenied': () =>
+    translate(
+      'codeHost.errors.gitlab.projectReadPermissionDenied',
+      EN['gitlab.projectReadPermissionDenied']
+    ),
   'gitlab.projectUnresolved': () =>
     translate('codeHost.errors.gitlab.projectUnresolved', EN['gitlab.projectUnresolved']),
   'gitlab.unexpectedResponse': () =>

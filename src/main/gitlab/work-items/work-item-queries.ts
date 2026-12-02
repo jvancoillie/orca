@@ -17,7 +17,7 @@ import {
 } from '../projects/gitlab-project-ref-resolution'
 import { glabExecFileAsync } from '../../git/command-runner/hosted-cli/glab-exec-file'
 import { parseGlabJsonList } from '../requests/glab-api-response'
-import { resolveIssueSource } from '../issues/gitlab-issue-source-resolution'
+import { resolveIssueSourceForList } from '../issues/gitlab-issue-source-resolution'
 import type { ProjectRef } from '../projects/project-ref-parser'
 import { encodedProject } from '../projects/project-path-encoding'
 import type { IssueListState } from '../issues/gitlab-issue-queries'
@@ -81,13 +81,16 @@ export async function listWorkItems(
 ): Promise<GitLabPagedResult<GitLabWorkItem>> {
   const issueState = mrStateToIssueState(state)
   const knownHosts = await getGlabKnownHosts(connectionId, localGitOptions)
-  const { source: projectRef } = await resolveIssueSource(
+  const { source: projectRef, accessError } = await resolveIssueSourceForList(
     repoPath,
     preference,
     knownHosts,
     connectionId,
     localGitOptions
   )
+  if (accessError) {
+    return { items: [], page, perPage, totalCount: 0, totalPages: 0, error: accessError }
+  }
   if (!projectRef) {
     return {
       items: [],

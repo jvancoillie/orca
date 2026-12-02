@@ -52,14 +52,7 @@ export async function updateMR(
         const query = `mutation { mergeRequestSetDraft(input: { projectPath: ${JSON.stringify(projectRef.path)}, iid: ${JSON.stringify(String(iid))}, draft: false }) { mergeRequest { iid } errors } }`
         if (updates.readyForReview) {
           readinessApplied = await tryMarkMRReady(
-            [
-              'api',
-              ...glabHostnameArgs(projectRef),
-              'graphql',
-              '-i',
-              '-f',
-              `query=${query}`
-            ],
+            ['api', ...glabHostnameArgs(projectRef), 'graphql', '-i', '-f', `query=${query}`],
             glabRepoExecOptions(repoPath, connectionId, localGitOptions),
             iid
           )

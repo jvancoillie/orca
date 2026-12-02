@@ -28058,6 +28058,8 @@
         "rerunFailed": "Échec de la relance des vérifications : {{detail}}"
       },
       "gitlab": {
+        "projectAuthRequired": "GitLab n’a pas pu authentifier l’accès à ce projet (HTTP 401).",
+        "projectReadPermissionDenied": "GitLab a refusé l’accès à ce projet (HTTP 403).",
         "projectUnresolved": "Impossible de déterminer le projet GitLab pour ce dépôt",
         "unexpectedResponse": "Réponse inattendue de GitLab",
         "commentBodyRequired": "Le contenu du commentaire est requis",

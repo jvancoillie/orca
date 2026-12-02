@@ -1,23 +1,24 @@
-import { glabExecFileAsync } from '../../git/command-runner/hosted-cli/glab-exec-file'
 import type { GitAdmissionTier } from '../../../shared/rpc-contract/source-control/git-admission-tier-params'
 import { addWslEnvKeys } from '../../../shared/shell/wsl/wsl-env'
 import { isTransientGitProbeError, readRemoteUrl } from '../../git/remotes/remote-url-probe'
 import { UNSIGNED_REMOTE_NAME_LISTING_TTL_MS } from '../../git/remotes/remote-name-listing'
 import { NEGATIVE_ENTRY_TTL_MS } from '../../git/remotes/remote-ref-probe-cache'
 import { readLocalGitConfigSignature } from '../../github/repositories/local-git-config-signature'
-import { clearProjectRefInFlight, runProjectRefProbeOnce } from './project-ref-inflight'
+import { probeGlabRemoteHost } from './glab-remote-host-probe'
+import { resolveGlabSshProjectRef } from './glab-ssh-project-ref'
+import {
+  clearProjectRefInFlight,
+  runProjectRefProbeOnce,
+  type ProjectRefResolution
+} from './project-ref-inflight'
 import {
   _resetGlabUnauthenticatedHosts,
   getGlabPartialHosts,
-  isGlabHostKnownUnauthenticated,
-  parseGlabAuthStatusHosts,
-  rememberGlabHostUnauthenticated,
   rememberGlabKnownHost,
   type LocalGitExecOptions
 } from './gitlab-known-host-probe'
 import {
   DEFAULT_GITLAB_HOSTS,
-  normalizeGitLabHost,
   parseGitLabProjectRef,
   parseGitLabProjectRefCandidate,
   type ProjectRef
@@ -25,7 +26,12 @@ import {
 
 const PROJECT_REF_CACHE_MAX_ENTRIES = 512
 
-type CachedProjectRef = { value: ProjectRef | null; expiresAt: number; configSignature?: string }
+type CachedProjectRef = {
+  value: ProjectRef | null
+  expiresAt: number
+  configSignature?: string
+  missingCliRemote?: ProjectRef
+}
 
 const projectRefCache = new Map<string, CachedProjectRef>()
 
@@ -44,7 +50,8 @@ export function _getProjectRefCacheSize(): number {
 function rememberProjectRefCacheEntry(
   cacheKey: string,
   value: ProjectRef | null,
-  configSignature?: string
+  configSignature?: string,
+  missingCliRemote?: ProjectRef
 ): void {
   // Git config signatures omit global Git, SSH and auth configuration, so signed hits also expire.
   projectRefCache.set(cacheKey, {
@@ -52,7 +59,8 @@ function rememberProjectRefCacheEntry(
     expiresAt:
       Date.now() +
       (configSignature === undefined ? UNSIGNED_REMOTE_NAME_LISTING_TTL_MS : NEGATIVE_ENTRY_TTL_MS),
-    ...(configSignature !== undefined ? { configSignature } : {})
+    ...(configSignature !== undefined ? { configSignature } : {}),
+    ...(missingCliRemote ? { missingCliRemote } : {})
   })
   while (projectRefCache.size > PROJECT_REF_CACHE_MAX_ENTRIES) {
     const oldestKey = projectRefCache.keys().next().value
@@ -88,6 +96,26 @@ export async function getProjectRefForRemoteWithSignature(
   connectionId?: string | null,
   localGitOptions: LocalGitExecOptions = {}
 ): Promise<ProjectRef | null> {
+  return (
+    await resolveProjectRefWithSignature(
+      initialSignature,
+      repoPath,
+      remoteName,
+      knownHosts,
+      connectionId,
+      localGitOptions
+    )
+  ).project
+}
+
+export async function resolveProjectRefWithSignature(
+  initialSignature: Promise<string | undefined>,
+  repoPath: string,
+  remoteName: string,
+  knownHosts: readonly string[] = DEFAULT_GITLAB_HOSTS,
+  connectionId?: string | null,
+  localGitOptions: LocalGitExecOptions = {}
+): Promise<ProjectRefResolution> {
   // Authenticated host inventory participates in cache identity so new logins invalidate old misses.
   const runtimeKey = connectionId ?? `local:${localGitOptions.wslDistro ?? 'host'}`
   const cacheKey = `${runtimeKey}\0${repoPath}\0${remoteName}\0${knownHosts.join(',')}`
@@ -99,9 +127,15 @@ export async function getProjectRefForRemoteWithSignature(
       (configSignature !== undefined || (!connectionId && !localGitOptions.wslDistro)) &&
       cached.configSignature === configSignature
     ) {
-      return cached.value
+      return { project: cached.value }
     }
-    projectRefCache.delete(cacheKey)
+    if (
+      !cached.missingCliRemote ||
+      cached.expiresAt <= Date.now() ||
+      cached.configSignature !== configSignature
+    ) {
+      projectRefCache.delete(cacheKey)
+    }
   }
 
   return runProjectRefProbeOnce(`${cacheKey}\0${configSignature ?? ''}`, (ownsKey) =>
@@ -127,11 +161,11 @@ async function resolveProjectRefForRemote(
   ownsKey: () => boolean,
   localGitOptions: LocalGitExecOptions,
   configSignature: string | undefined
-): Promise<ProjectRef | null> {
+): Promise<ProjectRefResolution> {
   // Abandoned probes may answer their callers but must not overwrite newer cached identity.
-  const publish = (value: ProjectRef | null): void => {
+  const publish = (value: ProjectRef | null, missingCliRemote?: ProjectRef): void => {
     if (ownsKey()) {
-      rememberProjectRefCacheEntry(cacheKey, value, configSignature)
+      rememberProjectRefCacheEntry(cacheKey, value, configSignature, missingCliRemote)
     }
   }
   try {
@@ -144,46 +178,76 @@ async function resolveProjectRefForRemote(
       },
       remoteName,
       configSignature
-    )
-    if (stdout === null) {
+    ).catch((error: unknown) => {
+      if (!connectionId && !isTransientGitProbeError(error)) {
+        publish(null)
+      }
       return null
+    })
+    if (stdout === null) {
+      return { project: null }
     }
     const result = parseGitLabProjectRef(stdout, knownHosts)
     if (result) {
       publish(result)
-      return result
+      return { project: result }
     }
-    const remoteCandidate = parseGitLabProjectRefCandidate(stdout)
-    if (
-      remoteCandidate &&
-      (await isGlabConfiguredForRemoteHost(
-        repoPath,
-        remoteCandidate,
-        connectionId,
-        localGitOptions
-      ))
-    ) {
-      rememberGlabKnownHost(remoteCandidate.host, connectionId, localGitOptions)
-      publish(remoteCandidate)
-      return remoteCandidate
-    }
-    const partial = parseGitLabProjectRef(
-      stdout,
-      getGlabPartialHosts(connectionId, localGitOptions)
-    )
+    const partialHosts = getGlabPartialHosts(connectionId, localGitOptions)
+    const partial = parseGitLabProjectRef(stdout, partialHosts)
     if (partial) {
       // Evidence from an unsettled discovery uses the same finite expiry and never remembers auth.
       publish(partial)
-      return partial
+      return { project: partial }
     }
-  } catch (error) {
-    // Failed SSH and transient probes do not establish a stable non-GitLab remote.
-    if (connectionId || isTransientGitProbeError(error)) {
-      return null
+
+    const candidate = parseGitLabProjectRefCandidate(stdout)
+    if (!candidate) {
+      publish(null)
+      return { project: null }
     }
+    const cached = projectRefCache.get(cacheKey)
+    // An unsigned SSH or WSL checkout can reuse absence only after re-reading its remote.
+    if (
+      cached &&
+      cached.expiresAt > Date.now() &&
+      cached.configSignature === configSignature &&
+      cached.missingCliRemote?.host === candidate.host &&
+      cached.missingCliRemote.path === candidate.path
+    ) {
+      return { project: null }
+    }
+    const execOptions = glabRepoExecOptions(repoPath, connectionId, localGitOptions)
+    const resolution = await resolveGlabSshProjectRef(
+      stdout,
+      candidate,
+      [...knownHosts, ...partialHosts],
+      execOptions
+    )
+    if (resolution.kind === 'resolved') {
+      publish(resolution.project)
+      return { project: resolution.project }
+    }
+    if (resolution.kind === 'access-error') {
+      return { project: null, accessError: resolution.error }
+    }
+    if (resolution.kind === 'rejected' || resolution.kind === 'cli-missing') {
+      publish(null, resolution.kind === 'cli-missing' ? candidate : undefined)
+      return { project: null }
+    }
+    const auth = await probeGlabRemoteHost(execOptions, candidate, connectionId, localGitOptions)
+    if (auth === 'configured') {
+      rememberGlabKnownHost(candidate.host, connectionId, localGitOptions)
+      publish(candidate)
+      return { project: candidate }
+    }
+    if (auth === 'cli-missing' || (resolution.kind === 'no-alias' && auth === 'unconfigured')) {
+      publish(null, auth === 'cli-missing' ? candidate : undefined)
+    }
+    return { project: null }
+  } catch {
+    // A failed probe is not evidence that the remote is non-GitLab.
+    return { project: null }
   }
-  publish(null)
-  return null
 }
 
 export async function getProjectRef(
@@ -209,6 +273,7 @@ export function glabRepoExecOptions(
       }
 }
 
+// An explicit project must use its API host, even inside a local checkout.
 export function glabHostnameArgs(
   projectRef: Pick<ProjectRef, 'host'> | null | undefined
 ): string[] {
@@ -228,39 +293,4 @@ export function glabHostEnvOptions(projectRef: Pick<ProjectRef, 'host'> | null |
     addWslEnvKeys(env, ['GITLAB_HOST'])
   }
   return { env }
-}
-
-async function isGlabConfiguredForRemoteHost(
-  repoPath: string,
-  projectRef: Pick<ProjectRef, 'host'>,
-  connectionId?: string | null,
-  localGitOptions: LocalGitExecOptions = {}
-): Promise<boolean> {
-  // Share negative auth results per host across all repository identity misses.
-  if (isGlabHostKnownUnauthenticated(projectRef.host, connectionId, localGitOptions)) {
-    return false
-  }
-  try {
-    const result = await glabExecFileAsync(
-      ['auth', 'status', '--hostname', projectRef.host],
-      glabRepoExecOptions(repoPath, connectionId, localGitOptions)
-    )
-    if (result === undefined) {
-      rememberGlabHostUnauthenticated(projectRef.host, connectionId, localGitOptions)
-      return false
-    }
-    return true
-  } catch (error) {
-    const execLike = error as { stdout?: unknown; stderr?: unknown; message?: unknown }
-    const output =
-      [execLike.stdout, execLike.stderr, execLike.message]
-        .filter((value): value is string => typeof value === 'string' && value.trim().length > 0)
-        .join('\n') || String(error)
-    const hosts = parseGlabAuthStatusHosts(output).map(normalizeGitLabHost)
-    if (hosts.includes(normalizeGitLabHost(projectRef.host))) {
-      return true
-    }
-    rememberGlabHostUnauthenticated(projectRef.host, connectionId, localGitOptions)
-    return false
-  }
 }
